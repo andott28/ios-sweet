@@ -41,6 +41,8 @@ QEMU_VTIMER_INTID = 27
 # virtio-mmio transport 0 on virt (bsd/dev/sweet_virtio.c drives it; QEMU runs
 # with -global virtio-mmio.force-legacy=false so it presents the modern v2 ABI)
 QEMU_VIRTIO, QEMU_VIRTIO_SIZE = 0x0a000000, 0x200
+# PL011 UART on virt (bsd/dev/sweet_qinput.c polls it for touch/key lines)
+QEMU_PL011, QEMU_PL011_SIZE = 0x09000000, 0x1000
 
 BOOT_MANIFEST_HASH = hashlib.sha384(b'sweet boot manifest').digest()
 
@@ -213,6 +215,12 @@ def build(seed=None, qemu=False, highmem=False):
         ('compatible', cstr('arm,virtio-mmio')),
         ('reg', u64(QEMU_VIRTIO, QEMU_VIRTIO_SIZE)),
     ])
+    # bsd/dev/sweet_qinput.c: QEMU virt's PL011 UART for serial input (QEMU only).
+    qinput = node('sweet-qinput', [
+        ph(),
+        ('compatible', cstr('arm,pl011')),
+        ('reg', u64(QEMU_PL011, QEMU_PL011_SIZE)),
+    ])
 
     # pmap_compute_max_asids requires the node even when no overrides are set.
     # An absent pmap-max-asids property selects XNU's own MAX_ASIDS default.
@@ -248,7 +256,7 @@ def build(seed=None, qemu=False, highmem=False):
         ('manufacturer', cstr('Apple Inc.')),
         ('#address-cells', u32(2)),
         ('#size-cells', u32(2)),
-    ], [chosen, defaults, cpus, arm_io, fbcon, buttons, pram] + product + ([virtio] if qemu else [ufs]))
+    ], [chosen, defaults, cpus, arm_io, fbcon, buttons, pram] + product + ([virtio, qinput] if qemu else [ufs]))
 
 
 if __name__ == '__main__':
