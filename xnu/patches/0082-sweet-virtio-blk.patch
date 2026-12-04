@@ -299,12 +299,12 @@ new file mode 100644
 +		int error;
 +
 +		if (write) {
-+			memcpy(sv.dma + DMA_BOUNCE, vaddr + done, len);
++			memcpy((void *)(sv.dma + DMA_BOUNCE), (const void *)(vaddr + done), len);
 +			error = vblk_request(VIRTIO_BLK_T_OUT, sector, 0, len);
 +		} else {
 +			error = vblk_request(VIRTIO_BLK_T_IN, sector, 0, len);
 +			if (!error) {
-+				memcpy(vaddr + done, (const void *)(sv.dma + DMA_BOUNCE), len);
++				memcpy((void *)(vaddr + done), (const void *)(sv.dma + DMA_BOUNCE), len);
 +			}
 +		}
 +		if (error) {
