@@ -43,7 +43,7 @@ diff --git a/bsd/dev/sweet_virtio.c b/bsd/dev/sweet_virtio.c
 new file mode 100644
 --- /dev/null
 +++ b/bsd/dev/sweet_virtio.c
-@@ -0,0 +1,559 @@
+@@ -0,0 +1,570 @@
 +/*
 + * SWEET QEMU virtio-blk root device (read + write).
 + *
@@ -484,11 +484,22 @@ new file mode 100644
 +		printf("SWEET VIRTIO: no /sweet-virtio node in the device tree\n");
 +		return ENXIO;
 +	}
-+	sv.regs = ml_io_map(reg[0], reg[1]);
-+	if (vm_rd(VM_MAGIC) != 0x74726976u || vm_rd(VM_VERSION) != 2 ||
-+	    vm_rd(VM_DEVICE_ID) != 2) {
-+		printf("SWEET VIRTIO: no modern block device at 0x%llx (magic 0x%x, version %u, id %u)\n",
-+		    (uint64_t)reg[0], vm_rd(VM_MAGIC), vm_rd(VM_VERSION), vm_rd(VM_DEVICE_ID));
++	/* QEMU virt has 32 virtio-mmio transports at reg[0] + i*0x200 (0x4000
++	 * total = one 16 KiB page) and assigns -device virtio-blk-device from
++	 * the top slot downwards; scan all 32 slots for a modern block device. */
++	vm_offset_t base = ml_io_map(reg[0], 0x4000);
++	int slot = -1;
++	for (int i = 0; i < 32; i++) {
++		sv.regs = base + (vm_offset_t)i * 0x200;
++		if (vm_rd(VM_MAGIC) == 0x74726976u && vm_rd(VM_VERSION) == 2 &&
++		    vm_rd(VM_DEVICE_ID) == 2) {
++			slot = i;
++			break;
++		}
++	}
++	if (slot < 0) {
++		printf("SWEET VIRTIO: no modern block device in 32 slots at 0x%llx\n",
++		    (uint64_t)reg[0]);
 +		return ENXIO;
 +	}
 +
@@ -561,9 +572,9 @@ new file mode 100644
 +	/* Proof of the read path: log sector 0's first bytes. */
 +	int error = vblk_request(VIRTIO_BLK_T_IN, 0, 0, VBLK_SECTOR);
 +	first = (uint8_t *)(sv.dma + DMA_BOUNCE);
-+	printf("SWEET VIRTIO: block device at 0x%llx, %llu sectors (%llu MiB), flush=%u, sector0 %s: "
++	printf("SWEET VIRTIO: block device at 0x%llx (slot %d), %llu sectors (%llu MiB), flush=%u, sector0 %s: "
 +	    "%02x %02x %02x %02x %02x %02x %02x %02x\n",
-+	    (uint64_t)reg[0], sv.capacity, sv.capacity * VBLK_SECTOR >> 20, sv.flush_ok,
++	    (uint64_t)reg[0] + (uint64_t)slot * 0x200, slot, sv.capacity, sv.capacity * VBLK_SECTOR >> 20, sv.flush_ok,
 +	    error ? "unreadable" : "ok",
 +	    first[0], first[1], first[2], first[3], first[4], first[5], first[6], first[7]);
 +	if (error) {
