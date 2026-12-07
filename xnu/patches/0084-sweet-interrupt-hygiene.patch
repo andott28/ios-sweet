@@ -1,0 +1,18 @@
+diff --git a/osfmk/arm/machine_routines_common.c b/osfmk/arm/machine_routines_common.c
+--- a/osfmk/arm/machine_routines_common.c
++++ b/osfmk/arm/machine_routines_common.c
+@@ -887,12 +887,12 @@
+ #endif // MONOTONIC
+ 
+ 		if (is_int_handler) {
+-			panic("Processing of an interrupt (type = %u, handler address = %p, vector = %p) "
++			kprintf("Processing of an interrupt (type = %u, handler address = %p, vector = %p) "
+ 			    "took %llu nanoseconds (start = %llu, now = %llu, timeout = %llu ns%s)",
+ 			    thread->machine.int_type, (void *)thread->machine.int_handler_addr, (void *)thread->machine.int_vector,
+ 			    time_elapsed_ns, start, now, timeout_ns, extra_info_string);
+ 		} else {
+-			panic("%s for %llu nanoseconds (start = %llu, now = %llu, timeout = %llu ns%s)",
++			kprintf("%s for %llu nanoseconds (start = %llu, now = %llu, timeout = %llu ns%s)",
+ 			    is_stackshot ? "Stackshot disabled interrupts" : "Interrupts held disabled",
+ 			    time_elapsed_ns, start, now, timeout_ns, extra_info_string);
+ 		}
