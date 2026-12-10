@@ -1,0 +1,28 @@
+diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
+index 76582da..72b04e5 100644
+--- a/osfmk/arm64/machine_routines.c
++++ b/osfmk/arm64/machine_routines.c
+@@ -618,6 +618,23 @@ ml_init_lock_timeout(void)
+ 		os_atomic_store(&TLockTimeOut, lto_abstime >> 1, relaxed);
+ 	} // else take default from MACHINE_TIMEOUT.
+ 
++#if defined(SWEET)
++	/* Nested-TCG: guest wall-clock runs far ahead of vCPU progress, so the
++	 * default lock panic timeouts (0.2s) trip on starved holders. With
++	 * sweetspin=1 (QEMU guests only), keep spinning instead of panicking on
++	 * plain spinlocks and raise the shared lock-panic timeout to ~10s of
++	 * ticks at 62.5MHz (32s at the phone's 19.2MHz, harmless there). */
++	extern boolean_t spinlock_timeout_panic;
++	extern machine_timeout_t lock_panic_timeout;
++	{
++		uint32_t v = 0;
++		if (PE_parse_boot_argn("sweetspin", &v, sizeof(v)) && v) {
++			spinlock_timeout_panic = FALSE;
++			os_atomic_store(&lock_panic_timeout, 625000000ULL, relaxed);
++		}
++	}
++#endif
++
+ 	uint64_t mtxspin;
+ 	uint64_t mtx_abstime;
+ 	if (PE_parse_boot_argn("mtxspin", &mtxspin, sizeof(mtxspin))) {
